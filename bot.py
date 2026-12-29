@@ -399,10 +399,6 @@ async def rush_command(ctx):
     response = random.choice(["El Dictator", "Rushy Plushy"])
     await ctx.send(response)
 
-@bot.command(name="peste")
-async def peste_command(ctx):
-    await ctx.send("Pasta pesto")
-
 @bot.command(name="franjolas")
 async def franjolas_command(ctx):
     await ctx.send("Pay 2 win")
