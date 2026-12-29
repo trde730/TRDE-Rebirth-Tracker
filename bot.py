@@ -17,11 +17,11 @@ from aiohttp import web
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 CLAN_TAG = os.getenv("CLAN_TAG", "L90N")
 CHANNEL_ID = os.getenv("CHANNEL_ID")                               # Kanaal voor Rebirths (xx:00)
-NEWYEARPOINTS_CHANNEL_ID = (
-    os.getenv("NEWYEARPOINTS_CHANNEL_ID")
+POINTS2027_CHANNEL_ID = (
+    os.getenv("POINTS2027_CHANNEL_ID")
     or os.getenv("CHRISTMASCANDY_CHANNEL_ID")
     or os.getenv("POWERFULCOINS_CHANNEL_ID")
-)  # Kanaal voor NewYearPoints (xx:30)
+)  # Kanaal voor Points2027 (xx:30)
 API_BASE = "https://public-api.powerfulstudio.xyz"
 
 DB_PATH = "/var/data/rebirths.db" if os.path.exists("/var/data") else "rebirths.db"
@@ -46,16 +46,16 @@ def init_db():
                 user_id TEXT,
                 username TEXT,
                 rebirths REAL,
-                newyearpoints REAL
+                points2027 REAL
             )
         ''')
         try:
-            c.execute("ALTER TABLE snapshots ADD COLUMN newyearpoints REAL DEFAULT 0")
+            c.execute("ALTER TABLE snapshots ADD COLUMN points2027 REAL DEFAULT 0")
         except sqlite3.OperationalError:
             pass
-        for old_col in ["christmascandy", "powerfulcoins", "pumpkins"]:
+        for old_col in ["christmascandy", "newyearpoints", "powerfulcoins", "pumpkins"]:
             try:
-                c.execute(f"ALTER TABLE snapshots RENAME COLUMN {old_col} TO newyearpoints")
+                c.execute(f"ALTER TABLE snapshots RENAME COLUMN {old_col} TO points2027")
                 break
             except sqlite3.OperationalError:
                 pass
@@ -65,11 +65,11 @@ def init_db():
     except Exception as e:
         print(f"Database init error: {e}")
 
-def save_snapshot(user_id, username, rebirths, newyearpoints):
+def save_snapshot(user_id, username, rebirths, points2027):
     try:
         conn = sqlite3.connect(DB_PATH)
         c = conn.cursor()
-        c.execute("INSERT INTO snapshots VALUES (?, ?, ?, ?, ?)", (time.time(), str(user_id), username, rebirths, newyearpoints))
+        c.execute("INSERT INTO snapshots VALUES (?, ?, ?, ?, ?)", (time.time(), str(user_id), username, rebirths, points2027))
         conn.commit()
         conn.close()
     except Exception as e:
@@ -177,7 +177,7 @@ async def fetch_clan_data(session, tag):
         print(f"API Error: {e}")
     return None
 
-def extract_currency_map(clan_data, keyword="newYearPoints"):
+def extract_currency_map(clan_data, keyword="points2027"):
     currency_map = {}
     currencies = clan_data.get("currencies", {})
 
@@ -295,8 +295,8 @@ async def build_leaderboard_embeds(stat_type="rebirths"):
         members = clan_data["members"]
         points_map = {}
 
-        if stat_type == "newyearpoints":
-            points_map = extract_currency_map(clan_data, keyword="newYearPoints")
+        if stat_type == "points2027":
+            points_map = extract_currency_map(clan_data, keyword="points2027")
             members.sort(key=lambda x: float(points_map.get(str(x.get("userId") or x.get("id") or x.get("username")), 0)), reverse=True)
         else:
             members.sort(key=lambda x: float(x.get("rebirths", 0)), reverse=True)
@@ -311,7 +311,7 @@ async def build_leaderboard_embeds(stat_type="rebirths"):
             entry = await build_entry(session, idx, m, members, stat_type, points_map)
             lines_part2.append(entry)
 
-        title_prefix = "📊 Rebirth Stats" if stat_type == "rebirths" else "🎆 New Year Points Stats"
+        title_prefix = "📊 Rebirth Stats" if stat_type == "rebirths" else "🎆 Points 2027 Stats"
         embed1 = discord.Embed(title=f"{title_prefix} — Clan {CLAN_TAG} (1-10)", color=0x2b2d31, description="\n\n".join(lines_part1))
         embed2 = discord.Embed(title=f"{title_prefix} — Clan {CLAN_TAG} (11-25)", color=0x2b2d31, description="\n\n".join(lines_part2) if lines_part2 and lines_part2[0] else None)
 
@@ -323,15 +323,15 @@ async def track_data():
     async with aiohttp.ClientSession() as session:
         clan_data = await fetch_clan_data(session, CLAN_TAG)
         if clan_data and "members" in clan_data:
-            points_map = extract_currency_map(clan_data, keyword="newYearPoints")
+            points_map = extract_currency_map(clan_data, keyword="points2027")
             for member in clan_data["members"]:
                 u_id = str(member.get("userId") or member.get("id") or member.get("username"))
                 username = await resolve_username(session, member)
                 rebirths = float(member.get("rebirths", 0))
-                newyearpoints = float(points_map.get(u_id, 0))
-                save_snapshot(u_id, username, rebirths, newyearpoints)
+                points2027 = float(points_map.get(u_id, 0))
+                save_snapshot(u_id, username, rebirths, points2027)
 
-# Broadcasters (Rebirths om xx:00 en NewYearPoints om xx:30)
+# Broadcasters (Rebirths om xx:00 en Points2027 om xx:30)
 @tasks.loop(minutes=1)
 async def hourly_broadcaster():
     now = datetime.now(timezone.utc)
@@ -346,15 +346,15 @@ async def hourly_broadcaster():
         except Exception as err:
             print(f"Error in rebirth broadcaster: {err}")
 
-    if now.minute == 30 and NEWYEARPOINTS_CHANNEL_ID:
+    if now.minute == 30 and POINTS2027_CHANNEL_ID:
         try:
-            p_channel = bot.get_channel(int(NEWYEARPOINTS_CHANNEL_ID))
+            p_channel = bot.get_channel(int(POINTS2027_CHANNEL_ID))
             if p_channel:
-                e1, e2 = await build_leaderboard_embeds("newyearpoints")
+                e1, e2 = await build_leaderboard_embeds("points2027")
                 if e1: await p_channel.send(embed=e1)
                 if e2 and e2.description: await p_channel.send(embed=e2)
         except Exception as err:
-            print(f"Error in newyearpoints broadcaster: {err}")
+            print(f"Error in points2027 broadcaster: {err}")
 
 @hourly_broadcaster.before_loop
 async def before_hourly_broadcaster():
@@ -376,20 +376,20 @@ async def send_leaderboard(ctx):
             await ctx.send(embed=e1)
             if e2 and e2.description: await ctx.send(embed=e2)
 
-@bot.command(name="newyearpoints")
-async def send_newyearpoints_leaderboard(ctx):
+@bot.command(name="points2027")
+async def send_points2027_leaderboard(ctx):
     async with ctx.typing():
-        e1, e2 = await build_leaderboard_embeds("newyearpoints")
+        e1, e2 = await build_leaderboard_embeds("points2027")
         if e1:
             await ctx.send(embed=e1)
             if e2 and e2.description: await ctx.send(embed=e2)
         else:
-            await ctx.send("Kon geen data ophalen voor newYearPoints.")
+            await ctx.send("Kon geen data ophalen voor points2027.")
 
-@bot.command(name="christmascandy", aliases=["powerfulcoins", "pumpkins"])
+@bot.command(name="christmascandy", aliases=["newyearpoints", "powerfulcoins", "pumpkins"])
 async def send_old_currency_redirect(ctx):
     async with ctx.typing():
-        e1, e2 = await build_leaderboard_embeds("newyearpoints")
+        e1, e2 = await build_leaderboard_embeds("points2027")
         if e1:
             await ctx.send(embed=e1)
             if e2 and e2.description: await ctx.send(embed=e2)
@@ -403,6 +403,9 @@ async def rush_command(ctx):
 async def peste_command(ctx):
     await ctx.send("Pasta pesto")
 
+@bot.command(name="khelestial")
+async def khelestial_command(ctx):
+    await ctx.send("No mute for me , neither demote.,.")
 
 @bot.command(name="franjolas")
 async def franjolas_command(ctx):
