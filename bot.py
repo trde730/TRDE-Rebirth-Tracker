@@ -10,6 +10,7 @@ import random
 import traceback
 import asyncio
 from datetime import datetime, timezone
+from asyncio import create_task, run as async_run
 from aiohttp import web
 
 # Token & Settings
@@ -168,8 +169,6 @@ async def fetch_clan_data(session, tag):
                 return None
             tag_data = await resp.json()
             clan_id = tag_data.get("id") or tag_data.get("clanId")
-            if not clan_id:
-                return None
 
         async with session.get(f"{API_BASE}/rcu/v1/clans/{clan_id}") as resp:
             if resp.status == 200:
@@ -288,13 +287,12 @@ async def build_entry(session, idx, m, members, stat_type="rebirths", points_map
     return "\n".join(entry_lines)
 
 async def build_leaderboard_embeds(stat_type="rebirths"):
-    timeout = aiohttp.ClientTimeout(total=15)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
+    async with aiohttp.ClientSession() as session:
         clan_data = await fetch_clan_data(session, CLAN_TAG)
         if not clan_data or "members" not in clan_data:
             return None, None
 
-        members = list(clan_data["members"])
+        members = clan_data["members"]
         points_map = {}
 
         if stat_type == "points2027":
@@ -322,8 +320,7 @@ async def build_leaderboard_embeds(stat_type="rebirths"):
 # Data opslaan elke 10 minuten
 @tasks.loop(minutes=10)
 async def track_data():
-    timeout = aiohttp.ClientTimeout(total=15)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
+    async with aiohttp.ClientSession() as session:
         clan_data = await fetch_clan_data(session, CLAN_TAG)
         if clan_data and "members" in clan_data:
             points_map = extract_currency_map(clan_data, keyword="points2027")
@@ -416,8 +413,7 @@ async def franjolas_command(ctx):
 
 @bot.command(name="allcommands")
 async def show_all_api_fields(ctx):
-    timeout = aiohttp.ClientTimeout(total=15)
-    async with ctx.typing(), aiohttp.ClientSession(timeout=timeout) as session:
+    async with ctx.typing(), aiohttp.ClientSession() as session:
         clan_data = await fetch_clan_data(session, CLAN_TAG)
         if clan_data:
             currencies = clan_data.get("currencies", {})
@@ -428,8 +424,7 @@ async def show_all_api_fields(ctx):
             await ctx.send("Kon geen clan-data ophalen.")
 
 async def main():
-    token = (BOT_TOKEN or "").strip()
-    if not token:
+    if not BOT_TOKEN:
         print("FOUT: Geen BOT_TOKEN ingesteld.")
         return
 
@@ -438,11 +433,7 @@ async def main():
     while True:
         try:
             print("🤖 Verbinden met Discord...")
-            async with bot:
-                await bot.start(token)
-        except discord.errors.LoginFailure:
-            print("❌ Discord LoginFailure: controleer of BOT_TOKEN klopt en niet is verlopen/gereset.")
-            await asyncio.sleep(60)
+            await bot.start(BOT_TOKEN)
         except discord.errors.HTTPException as e:
             if e.status == 429:
                 print("⚠️ Discord Rate Limit (429) geraakt. 60 seconden wachten...")
@@ -457,7 +448,7 @@ async def main():
 
 if __name__ == "__main__":
     try:
-        asyncio.run(main())
+        async_run(main())
     except Exception:
         traceback.print_exc()
         time.sleep(10)
