@@ -438,21 +438,21 @@ async def main():
     while True:
         try:
             print("🤖 Verbinden met Discord...")
-            await bot.start(token)
-        except discord.errors.LoginFailure:
-            print("❌ Discord LoginFailure: controleer of BOT_TOKEN klopt en niet is verlopen/gereset.")
+            await bot.login(token)
+            await bot.connect(reconnect=True)
+        except discord.errors.LoginFailure as e:
+            print(f"❌ Discord LoginFailure: {e}")
             await asyncio.sleep(60)
         except discord.errors.HTTPException as e:
-            if e.status == 429:
-                print("⚠️ Discord Rate Limit (429) geraakt. 60 seconden wachten...")
-                await asyncio.sleep(60)
-            else:
-                traceback.print_exc()
-                await asyncio.sleep(10)
+            print(f"⚠️ HTTPException {e.status}: {e}")
+            await asyncio.sleep(60 if e.status == 429 else 15)
         except Exception as e:
-            print(f"Fout bij opstarten: {e}")
+            print(f"❌ Fout in main(): {type(e).__name__}: {e}")
             traceback.print_exc()
-            await asyncio.sleep(10)
+            await asyncio.sleep(15)
+        finally:
+            if not bot.is_closed():
+                await bot.close()
 
 if __name__ == "__main__":
     try:
