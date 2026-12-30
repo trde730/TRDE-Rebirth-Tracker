@@ -406,10 +406,6 @@ async def rush_command(ctx):
 async def peste_command(ctx):
     await ctx.send("Pasta pesto")
 
-@bot.command(name="khelestial")
-async def khelestial_command(ctx):
-    await ctx.send("No mute for me , neither demote.,.")
-
 @bot.command(name="franjolas")
 async def franjolas_command(ctx):
     await ctx.send("Pay 2 win")
