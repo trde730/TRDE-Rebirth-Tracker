@@ -15,7 +15,7 @@ from aiohttp import web
 
 # Token & Settings
 BOT_TOKEN = os.getenv("BOT_TOKEN")
-CLAN_TAG = os.getenv("CLAN_TAG", "L90N")
+CLAN_TAG = os.getenv("CLAN_TAG", "TRDE")
 CHANNEL_ID = os.getenv("CHANNEL_ID")                               # Kanaal voor Rebirths (xx:00)
 POINTS2027_CHANNEL_ID = (
     os.getenv("POINTS2027_CHANNEL_ID")
