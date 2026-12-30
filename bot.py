@@ -15,7 +15,7 @@ from aiohttp import web
 
 # Token & Settings
 BOT_TOKEN = os.getenv("BOT_TOKEN")
-CLAN_TAG = os.getenv("CLAN_TAG", "TRDE")
+CLAN_TAG = os.getenv("CLAN_TAG", "L90N")
 CHANNEL_ID = os.getenv("CHANNEL_ID")                               # Kanaal voor Rebirths (xx:00)
 POINTS2027_CHANNEL_ID = (
     os.getenv("POINTS2027_CHANNEL_ID")
@@ -398,6 +398,14 @@ async def send_old_currency_redirect(ctx):
 async def rush_command(ctx):
     response = random.choice(["El Dictator", "Rushy Plushy"])
     await ctx.send(response)
+
+@bot.command(name="peste")
+async def peste_command(ctx):
+    await ctx.send("Pasta pesto")
+
+@bot.command(name="khelestial")
+async def khelestial_command(ctx):
+    await ctx.send("No mute for me , neither demote.,.")
 
 @bot.command(name="franjolas")
 async def franjolas_command(ctx):
